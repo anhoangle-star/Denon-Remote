@@ -101,6 +101,9 @@ jobs:
           import android.hardware.ConsumerIrManager;
           import android.os.Bundle;
           import android.os.Handler;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.graphics.drawable.StateListDrawable;
           import android.os.Looper;
           import android.text.InputType;
           import android.view.Gravity;
@@ -173,59 +176,213 @@ jobs:
 
               private void showMain() {
                   inScanner = false;
-                  int pad = dp(12);
                   ScrollView scroll = new ScrollView(this);
-                  LinearLayout root = new LinearLayout(this);
-                  root.setOrientation(LinearLayout.VERTICAL);
-                  root.setPadding(pad, pad, pad, pad);
-                  scroll.addView(root);
+                  scroll.setBackgroundColor(0xFF0B0B0B);
+                  LinearLayout page = new LinearLayout(this);
+                  page.setOrientation(LinearLayout.VERTICAL);
+                  page.setPadding(dp(12), dp(12), dp(12), dp(24));
+                  scroll.addView(page);
 
-                  TextView status = new TextView(this);
-                  status.setTextSize(14);
+                  // thanh trên: gợi ý + nút dò mã
+                  LinearLayout top = new LinearLayout(this);
+                  top.setGravity(Gravity.CENTER_VERTICAL);
+                  TextView hint = new TextView(this);
+                  hint.setTextColor(0xFF9A9A9A);
+                  hint.setTextSize(12);
                   if (ir == null || !ir.hasIrEmitter()) {
-                      status.setText("Thiết bị không có IR blaster!");
+                      hint.setText("Thiết bị không có IR blaster!");
                   } else {
-                      status.setText("Bấm để gửi. Giữ lâu một nút để gán mã. Nút mờ là chưa có mã.");
+                      hint.setText("Giữ lâu một nút để gán mã. Nút mờ = chưa có mã.");
                   }
-                  root.addView(status);
-
+                  top.addView(hint, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                   Button scan = new Button(this);
-                  scan.setText("Dò mã bằng thiết bị thật");
+                  scan.setText("Dò mã");
                   scan.setAllCaps(false);
+                  scan.setTextColor(0xFFEEEEEE);
+                  scan.setTextSize(12);
+                  scan.setBackground(btnBg(0xFF1565C0, 0xFF1E88E5, false));
+                  scan.setStateListAnimator(null);
+                  scan.setMinHeight(0);
+                  scan.setMinimumHeight(0);
+                  scan.setMinWidth(0);
+                  scan.setMinimumWidth(0);
+                  scan.setPadding(dp(14), dp(6), dp(14), dp(6));
                   scan.setOnClickListener(v -> showScanner());
-                  root.addView(scan);
+                  top.addView(scan);
+                  page.addView(top);
 
-                  for (String[] sec : SECTIONS) {
-                      TextView title = new TextView(this);
-                      title.setText(sec[0]);
-                      title.setTextSize(16);
-                      title.setPadding(0, dp(14), 0, dp(4));
-                      root.addView(title);
+                  // thân remote
+                  LinearLayout body = new LinearLayout(this);
+                  body.setOrientation(LinearLayout.VERTICAL);
+                  body.setPadding(dp(12), dp(20), dp(12), dp(20));
+                  body.setBackground(shape(0xFF161616, 36, false, 0xFF3A3A3A));
+                  LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                  bodyLp.topMargin = dp(10);
+                  page.addView(body, bodyLp);
 
-                      GridLayout grid = new GridLayout(this);
-                      grid.setColumnCount(3);
-                      for (int i = 1; i < sec.length; i++) {
-                          final String name = sec[i];
-                          Button b = new Button(this);
-                          b.setText(name);
-                          b.setAllCaps(false);
-                          b.setAlpha(prefs.contains(name) ? 1f : 0.5f);
-                          b.setOnClickListener(v -> sendStored(name));
-                          b.setOnLongClickListener(v -> {
-                              editDialog(name);
-                              return true;
-                          });
-                          GridLayout.LayoutParams lp = new GridLayout.LayoutParams(
-                                  GridLayout.spec(GridLayout.UNDEFINED, 1f),
-                                  GridLayout.spec(GridLayout.UNDEFINED, 1f));
-                          lp.width = 0;
-                          lp.setGravity(Gravity.FILL_HORIZONTAL);
-                          grid.addView(b, lp);
-                      }
-                      root.addView(grid, new LinearLayout.LayoutParams(
-                              ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                  }
+                  // logo
+                  TextView logo = new TextView(this);
+                  logo.setText("DENON");
+                  logo.setTextColor(0xFFE6E6E6);
+                  logo.setTextSize(28);
+                  logo.setTypeface(Typeface.DEFAULT_BOLD);
+                  logo.setLetterSpacing(0.25f);
+                  logo.setGravity(Gravity.CENTER);
+                  body.addView(logo);
+                  TextView sub = new TextView(this);
+                  sub.setText("MINI SYSTEM REMOTE");
+                  sub.setTextColor(0xFF8A8A8A);
+                  sub.setTextSize(10);
+                  sub.setLetterSpacing(0.2f);
+                  sub.setGravity(Gravity.CENTER);
+                  body.addView(sub);
+
+                  // hàng nguồn + mở khay
+                  LinearLayout pr = new LinearLayout(this);
+                  pr.setGravity(Gravity.CENTER_VERTICAL);
+                  pr.setPadding(dp(6), dp(14), dp(6), dp(6));
+                  Button power = rbc("Nguồn", "Nguồn", 0xFFC62828, 0xFFE53935, true);
+                  power.setTextSize(11);
+                  pr.addView(power, new LinearLayout.LayoutParams(dp(64), dp(64)));
+                  View spacer = new View(this);
+                  pr.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+                  pr.addView(rb("Mở khay", "Mở khay"), new LinearLayout.LayoutParams(dp(100), dp(44)));
+                  body.addView(pr);
+
+                  // chọn nguồn phát
+                  body.addView(row(44, rb("CD", "CD"), rb("Tuner", "Tuner"),
+                          rb("USB", "USB"), rb("Aux", "Aux")));
+                  body.addView(row(44, rb("Chọn nguồn", "Chọn nguồn"), rb("Display", "Display")));
+                  body.addView(row(44, rb("Chế độ âm thanh", "Chế độ âm thanh"), rb("Dimmer", "Dimmer")));
+                  body.addView(gap(12));
+
+                  // cụm phát nhạc
+                  LinearLayout t1 = new LinearLayout(this);
+                  t1.setGravity(Gravity.CENTER);
+                  addW(t1, rb("Bài trước", "|◀◀"), 52);
+                  Button play = rbc("Play/Pause", "▶ ❚❚", 0xFF3A3A3A, 0xFF5A5A5A, true);
+                  play.setTextSize(13);
+                  LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(80), dp(80));
+                  plp.setMargins(dp(6), dp(4), dp(6), dp(4));
+                  t1.addView(play, plp);
+                  addW(t1, rb("Bài sau", "▶▶|"), 52);
+                  body.addView(t1);
+                  body.addView(row(48, rb("Tua lùi", "◀◀"), rb("Stop", "■ Stop"), rb("Tua tới", "▶▶")));
+                  body.addView(gap(12));
+
+                  // cần chỉnh âm lượng + preset
+                  LinearLayout rk = new LinearLayout(this);
+                  LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0,
+                          ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                  rl.setMargins(dp(6), 0, dp(6), 0);
+                  rk.addView(rocker("VOLUME", rb("Vol +", "+"), rb("Mute", "Mute"), rb("Vol -", "−")), rl);
+                  LinearLayout.LayoutParams rl2 = new LinearLayout.LayoutParams(0,
+                          ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                  rl2.setMargins(dp(6), 0, dp(6), 0);
+                  rk.addView(rocker("PRESET", rb("Preset +", "+"), rb("Băng tần", "Band"),
+                          rb("Preset -", "−")), rl2);
+                  body.addView(rk);
+                  body.addView(gap(6));
+                  body.addView(row(44, rb("Tune -", "◀ Tune"), rb("Tune +", "Tune ▶")));
+                  body.addView(gap(6));
+
+                  // chế độ phát + hẹn giờ
+                  body.addView(row(40, rb("Repeat", "Repeat"), rb("Random", "Random"), rb("Program", "Program")));
+                  body.addView(row(40, rb("Sleep", "Sleep"), rb("Timer", "Timer"), rb("Clock", "Clock")));
+
                   setContentView(scroll);
+              }
+
+              // ---- hàm dựng giao diện remote ----
+
+              private GradientDrawable shape(int color, int radiusDp, boolean oval, int strokeColor) {
+                  GradientDrawable g = new GradientDrawable();
+                  if (oval) {
+                      g.setShape(GradientDrawable.OVAL);
+                  } else {
+                      g.setCornerRadius(dp(radiusDp));
+                  }
+                  g.setColor(color);
+                  if (strokeColor != 0) g.setStroke(dp(1), strokeColor);
+                  return g;
+              }
+
+              private StateListDrawable btnBg(int normal, int pressed, boolean oval) {
+                  StateListDrawable s = new StateListDrawable();
+                  s.addState(new int[]{android.R.attr.state_pressed}, shape(pressed, 14, oval, 0x55FFFFFF));
+                  s.addState(new int[]{}, shape(normal, 14, oval, 0x22FFFFFF));
+                  return s;
+              }
+
+              private Button rb(String name, String label) {
+                  return rbc(name, label, 0xFF2B2B2B, 0xFF4A4A4A, false);
+              }
+
+              private Button rbc(final String name, String label, int normal, int pressed, boolean oval) {
+                  Button b = new Button(this);
+                  b.setText(label);
+                  b.setAllCaps(false);
+                  b.setTextColor(0xFFEEEEEE);
+                  b.setTextSize(13);
+                  b.setMinHeight(0);
+                  b.setMinimumHeight(0);
+                  b.setMinWidth(0);
+                  b.setMinimumWidth(0);
+                  b.setPadding(dp(4), dp(4), dp(4), dp(4));
+                  b.setBackground(btnBg(normal, pressed, oval));
+                  b.setStateListAnimator(null);
+                  b.setAlpha(prefs.contains(name) ? 1f : 0.55f);
+                  b.setOnClickListener(v -> sendStored(name));
+                  b.setOnLongClickListener(v -> {
+                      editDialog(name);
+                      return true;
+                  });
+                  return b;
+              }
+
+              private void addW(LinearLayout row, Button b, int heightDp) {
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(heightDp), 1f);
+                  lp.setMargins(dp(4), dp(4), dp(4), dp(4));
+                  row.addView(b, lp);
+              }
+
+              private LinearLayout row(int heightDp, Button... buttons) {
+                  LinearLayout r = new LinearLayout(this);
+                  r.setOrientation(LinearLayout.HORIZONTAL);
+                  r.setGravity(Gravity.CENTER);
+                  for (Button b : buttons) addW(r, b, heightDp);
+                  return r;
+              }
+
+              private View gap(int heightDp) {
+                  View v = new View(this);
+                  v.setLayoutParams(new LinearLayout.LayoutParams(1, dp(heightDp)));
+                  return v;
+              }
+
+              private LinearLayout rocker(String title, Button up, Button mid, Button down) {
+                  LinearLayout col = new LinearLayout(this);
+                  col.setOrientation(LinearLayout.VERTICAL);
+                  col.setGravity(Gravity.CENTER_HORIZONTAL);
+                  col.setPadding(dp(8), dp(10), dp(8), dp(10));
+                  col.setBackground(shape(0xFF1F1F1F, 28, false, 0xFF333333));
+                  TextView t = new TextView(this);
+                  t.setText(title);
+                  t.setTextColor(0xFF9A9A9A);
+                  t.setTextSize(11);
+                  t.setTypeface(Typeface.DEFAULT_BOLD);
+                  t.setLetterSpacing(0.15f);
+                  t.setGravity(Gravity.CENTER);
+                  col.addView(t);
+                  Button[] all = {up, mid, down};
+                  for (Button x : all) {
+                      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                              ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+                      lp.setMargins(dp(2), dp(4), dp(2), dp(4));
+                      col.addView(x, lp);
+                  }
+                  return col;
               }
 
               private void sendStored(String name) {
