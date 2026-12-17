@@ -1,0 +1,151 @@
+.github/workflows/build.yml
+set -e
+mkdir -p /home/claude/gh && cd /home/claude/gh
+python3 - <<'PYEOF'
+java = open('/mnt/user-data/outputs/MainActivity.java', encoding='utf-8').read()
+
+files = {}
+files['settings.gradle'] = """pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "IRRemote"
+include ':app'
+"""
+files['build.gradle'] = """plugins {
+    id 'com.android.application' version '8.2.2' apply false
+}
+"""
+files['app/build.gradle'] = """plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.example.irremote'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.example.irremote"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+"""
+files['app/src/main/AndroidManifest.xml'] = """<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.TRANSMIT_IR" />
+    <uses-feature android:name="android.hardware.consumerir" android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:label="Denon IR Remote"
+        android:theme="@android:style/Theme.Material.Light.DarkActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+"""
+files['app/src/main/java/com/example/irremote/MainActivity.java'] = java
+
+IND = ' ' * 10
+script = ['set -e']
+for i, (path, content) in enumerate(files.items()):
+    d = path.rsplit('/', 1)[0] if '/' in path else None
+    if d:
+        script.append(f'mkdir -p {d}')
+    script.append(f"cat > {path} <<'END_OF_FILE_{i}'")
+    script.append(content.rstrip('\n'))
+    script.append(f'END_OF_FILE_{i}')
+body = '\n'.join(script)
+body = '\n'.join((IND + l) if l.strip() else '' for l in body.split('\n'))
+
+yml = f"""name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tao ma nguon project
+        run: |
+{body}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2'
+
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Tai APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DenonIRRemote-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+"""
+open('build.yml', 'w', encoding='utf-8').write(yml)
+open('files.json','w').write(__import__('json').dumps(files))
+PYEOF
+
+# kiểm tra: YAML hợp lệ + chạy thử bước tạo file và so sánh
+python3 - <<'EOF'
+import yaml, json, subprocess, tempfile, os
+y = yaml.safe_load(open('/home/claude/gh/build.yml', encoding='utf-8'))
+steps = y['jobs']['build']['steps']
+script = steps[0]['run']
+files = json.load(open('/home/claude/gh/files.json'))
+t = tempfile.mkdtemp()
+subprocess.run(['bash','-c',script], cwd=t, check=True)
+ok = True
+for p, c in files.items():
+    got = open(os.path.join(t,p), encoding='utf-8').read()
+    if got.strip() != c.strip():
+        ok = False; print('KHAC:', p)
+print('YAML hop le, buoc tao file khop:', ok, '| so buoc:', len(steps))
+EOF
+rm -f files.json
+cp build.yml /mnt/user-data/outputs/build.yml
+rm -f /mnt/user-data/outputs/MainActivity.java
+ls -l /mnt/user-data/outputs; wc -c build.yml
